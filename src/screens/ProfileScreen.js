@@ -1,15 +1,14 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
-import ScreenWrapper from '../components/ScreenWrapper';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import CustomButton from '../components/CustomButton';
+import ScreenWrapper from '../components/ScreenWrapper';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { USER } from '../data/dummy';
-
-const ProfileScreen = () => {
-    const { logout } = useAuth();
+const ProfileScreen = ({ navigation }) => {
+    const { logout, user } = useAuth();
     const { t, locale, changeLanguage } = useLanguage();
+
+    if (!user) return null;
 
     return (
         <ScreenWrapper>
@@ -18,23 +17,28 @@ const ProfileScreen = () => {
                     <View style={[styles.avatarContainer, SHADOWS.medium]}>
                         <Image source={{ uri: 'https://via.placeholder.com/150' }} style={styles.avatar} />
                     </View>
-                    <Text style={styles.name}>{USER.name}</Text>
-                    <Text style={styles.phone}>{USER.phone}</Text>
+                    <Text style={styles.name}>{user.first_name || 'User'}</Text>
+                    <Text style={styles.phone}>{user.phone}</Text>
+                    <View style={[styles.roleBadge, { backgroundColor: COLORS.primary + '20' }]}>
+                        <Text style={styles.roleText}>{user.role?.replace('_', ' ')}</Text>
+                    </View>
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Personal Information</Text>
+                    <Text style={styles.sectionTitle}>Account Details</Text>
                     <View style={styles.infoRow}>
                         <Text style={styles.label}>{t('address')}</Text>
-                        <Text style={styles.value}>{USER.address}</Text>
+                        <Text style={styles.value}>{user.address || 'N/A'}</Text>
                     </View>
+                    {user.department && (
+                        <View style={styles.infoRow}>
+                            <Text style={styles.label}>Department</Text>
+                            <Text style={styles.value}>{user.department_name || 'Assigned'}</Text>
+                        </View>
+                    )}
                     <View style={styles.infoRow}>
                         <Text style={styles.label}>{t('idType')}</Text>
-                        <Text style={styles.value}>{USER.idType}</Text>
-                    </View>
-                    <View style={styles.infoRow}>
-                        <Text style={styles.label}>{t('idNumber')}</Text>
-                        <Text style={styles.value}>{USER.idNumber}</Text>
+                        <Text style={styles.value}>{user.id_type || 'N/A'}</Text>
                     </View>
                 </View>
 
@@ -97,6 +101,18 @@ const styles = StyleSheet.create({
     phone: {
         fontSize: 16,
         color: COLORS.textLight,
+        marginBottom: 10,
+    },
+    roleBadge: {
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 20,
+        marginTop: 5,
+    },
+    roleText: {
+        fontSize: 12,
+        fontWeight: 'bold',
+        color: COLORS.primary,
     },
     section: {
         marginBottom: 30,

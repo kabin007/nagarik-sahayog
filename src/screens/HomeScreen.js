@@ -1,12 +1,41 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput } from 'react-native';
+import { FontAwesome5, Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import ScreenWrapper from '../components/ScreenWrapper';
 import { COLORS, SHADOWS } from '../constants/theme';
+import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { Ionicons, MaterialIcons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
+
+const API_URL = Platform.OS === 'web' ? 'http://localhost:8000/api' : 'http://10.0.2.2:8000/api';
 
 const HomeScreen = ({ navigation }) => {
+    const { logout, user } = useAuth();
     const { t } = useLanguage();
+    const [reports, setReports] = useState([]);
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        fetchMyReports();
+    }, []);
+
+    const fetchMyReports = async () => {
+        setLoading(true);
+        try {
+            const token = await AsyncStorage.getItem('userToken');
+            const response = await fetch(`${API_URL}/reports/`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await response.json();
+            if (response.ok) {
+                setReports(data.slice(0, 3)); // Only show top 3
+            }
+        } catch (error) {
+            console.error('Error fetching reports:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleEmergency = (type) => {
         navigation.navigate('EmergencyTracking', { serviceName: type });
@@ -44,8 +73,15 @@ const HomeScreen = ({ navigation }) => {
         <ScreenWrapper>
             <ScrollView contentContainerStyle={styles.container}>
                 <View style={styles.header}>
-                    <Text style={styles.greeting}>{t('welcome')}</Text>
-                    <Text style={styles.subGreeting}>How can we help you today?</Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <View>
+                            <Text style={styles.greeting}>{t('welcome')}</Text>
+                            <Text style={styles.subGreeting}>How can we help you today?</Text>
+                        </View>
+                        <TouchableOpacity onPress={logout} style={{ padding: 5 }}>
+                            <Ionicons name="log-out-outline" size={26} color={COLORS.danger} />
+                        </TouchableOpacity>
+                    </View>
                 </View>
 
                 <View style={styles.searchContainer}>
@@ -126,14 +162,43 @@ const HomeScreen = ({ navigation }) => {
                 </View>
 
                 <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Recent Updates</Text>
-                    <View style={[styles.updateCard, SHADOWS.small]}>
-                        <View style={styles.updateHeader}>
-                            <Text style={styles.updateTitle}>Community Clean Up</Text>
-                            <Text style={styles.updateDate}>Today</Text>
-                        </View>
-                        <Text style={styles.updateDesc}>Join us for a community clean up event in Patan Durbar Square.</Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
+                        <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>My Activities</Text>
+                        <TouchableOpacity onPress={fetchMyReports}>
+                            <Ionicons name="refresh" size={20} color={COLORS.primary} />
+                        </TouchableOpacity>
                     </View>
+
+                    {loading ? (
+                        <ActivityIndicator size="small" color={COLORS.primary} />
+                    ) : reports.length > 0 ? (
+                        reports.map((report) => (
+                            <TouchableOpacity
+                                key={report.id}
+                                style={[styles.updateCard, SHADOWS.small, { marginBottom: 10 }]}
+                                onPress={() => navigation.navigate('MapScreen', {
+                                    selectionMode: false,
+                                    problemLocation: {
+                                        latitude: report.latitude,
+                                        longitude: report.longitude,
+                                        title: report.title
+                                    }
+                                })}
+                            >
+                                <View style={styles.updateHeader}>
+                                    <Text style={styles.updateTitle}>{report.title}</Text>
+                                    <View style={[styles.miniStatusBadge, { backgroundColor: report.status === 'PENDING' ? COLORS.danger : (report.status === 'RESOLVED' ? COLORS.primary : COLORS.secondary) }]}>
+                                        <Text style={styles.miniStatusText}>{report.status}</Text>
+                                    </View>
+                                </View>
+                                <Text style={styles.updateDesc} numberOfLines={1}>{report.location_address}</Text>
+                            </TouchableOpacity>
+                        ))
+                    ) : (
+                        <View style={styles.emptyActivity}>
+                            <Text style={styles.emptyActivityText}>No recent activities</Text>
+                        </View>
+                    )}
                 </View>
             </ScrollView>
         </ScreenWrapper>
@@ -281,6 +346,29 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: COLORS.textLight,
         lineHeight: 20,
+    },
+    miniStatusBadge: {
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 4,
+    },
+    miniStatusText: {
+        color: COLORS.white,
+        fontSize: 10,
+        fontWeight: 'bold',
+    },
+    emptyActivity: {
+        padding: 30,
+        alignItems: 'center',
+        backgroundColor: COLORS.surface,
+        borderRadius: 15,
+        borderWidth: 1,
+        borderColor: '#eee',
+        borderStyle: 'dashed',
+    },
+    emptyActivityText: {
+        color: COLORS.textLight,
+        fontSize: 14,
     },
 });
 

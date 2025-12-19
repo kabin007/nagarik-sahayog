@@ -6,12 +6,15 @@ import EmergencyTrackingScreen from '../screens/EmergencyTrackingScreen';
 import MapScreen from '../screens/MapScreen';
 import ServiceDetailScreen from '../screens/ServiceDetailScreen';
 
+import AdminDashboardScreen from '../screens/AdminDashboardScreen';
+
 const Stack = createStackNavigator();
 
 const MainNavigator = () => {
     return (
         <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="MainTabs" component={TabNavigator} />
+            <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
             <Stack.Screen
                 name="CreateReport"
                 component={ReportScreen}

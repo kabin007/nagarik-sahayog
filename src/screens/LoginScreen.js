@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, ScrollView } from 'react-native';
-import ScreenWrapper from '../components/ScreenWrapper';
-import CustomInput from '../components/CustomInput';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import CustomButton from '../components/CustomButton';
-import { COLORS, FONTS } from '../constants/theme';
+import CustomInput from '../components/CustomInput';
+import ScreenWrapper from '../components/ScreenWrapper';
+import { COLORS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -13,9 +13,15 @@ const LoginScreen = ({ navigation }) => {
     const { login, isLoading } = useAuth();
     const { t } = useLanguage();
 
-    const handleLogin = () => {
+    const [error, setError] = useState('');
+
+    const handleLogin = async () => {
         if (phone && password) {
-            login(phone, password);
+            setError('');
+            const result = await login(phone, password);
+            if (!result.success) {
+                setError(result.message);
+            }
         }
     };
 
@@ -46,6 +52,7 @@ const LoginScreen = ({ navigation }) => {
                         secureTextEntry
                     />
 
+                    {error ? <Text style={styles.errorText}>{error}</Text> : null}
                     <CustomButton
                         title={t('login')}
                         onPress={handleLogin}
@@ -57,6 +64,15 @@ const LoginScreen = ({ navigation }) => {
                         <TouchableOpacity onPress={() => navigation.navigate('Register')}>
                             <Text style={styles.link}>{t('register')}</Text>
                         </TouchableOpacity>
+                    </View>
+
+                    {/* Demo Hints */}
+                    <View style={styles.demoHints}>
+                        <Text style={styles.hintTitle}>Demo Login Hints:</Text>
+                        <Text style={styles.hintText}>• 9800000000: Super Admin</Text>
+                        <Text style={styles.hintText}>• 91XXXXXXXX: Dept Admin</Text>
+                        <Text style={styles.hintText}>• 92XXXXXXXX: Field Official</Text>
+                        <Text style={styles.hintText}>• Others: Citizen</Text>
                     </View>
                 </View>
             </ScrollView>
@@ -114,6 +130,30 @@ const styles = StyleSheet.create({
     link: {
         color: COLORS.primary,
         fontWeight: 'bold',
+    },
+    errorText: {
+        color: COLORS.danger,
+        textAlign: 'center',
+        marginBottom: 10,
+    },
+    demoHints: {
+        marginTop: 30,
+        padding: 15,
+        backgroundColor: '#f8f9fa',
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#eee',
+    },
+    hintTitle: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: COLORS.text,
+        marginBottom: 8,
+    },
+    hintText: {
+        fontSize: 12,
+        color: COLORS.textLight,
+        marginBottom: 4,
     },
 });
 

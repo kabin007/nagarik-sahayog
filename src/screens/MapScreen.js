@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Dimensions, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import PlatformMapView from '../components/PlatformMapView';
 import ScreenWrapper from '../components/ScreenWrapper';
 import { COLORS, SHADOWS } from '../constants/theme';
+
+const API_URL = Platform.OS === 'web' ? 'http://localhost:8000/api' : 'http://10.0.2.2:8000/api';
 
 const { width, height } = Dimensions.get('window');
 const ASPECT_RATIO = width / height;
@@ -86,7 +88,45 @@ const MapScreen = ({ route, navigation }) => {
 
 
 
-    // ... existing helpers ...
+    const calculateRoute = async (type = 'fastest') => {
+        if (!currentAdminLocation || !currentProblemLocation) return;
+
+        setLoading(true);
+        setRouteType(type);
+        try {
+            // OSRM API expects lon,lat format
+            const startStr = `${currentAdminLocation.longitude},${currentAdminLocation.latitude}`;
+            const endStr = `${currentProblemLocation.longitude},${currentProblemLocation.latitude}`;
+
+            const url = `http://router.project-osrm.org/route/v1/driving/${startStr};${endStr}?overview=full&geometries=geojson`;
+            const response = await fetch(url);
+            const data = await response.json();
+
+            if (data.code === 'Ok' && data.routes.length > 0) {
+                // GeoJSON coordinates are [lon, lat]
+                const coords = data.routes[0].geometry.coordinates.map(c => ({
+                    latitude: c[1],
+                    longitude: c[0]
+                }));
+                setRouteCoordinates(coords);
+            }
+        } catch (error) {
+            console.error('Error calculating route:', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const toggleRouteType = () => {
+        const nextType = routeType === 'fastest' ? 'normal' : 'fastest';
+        calculateRoute(nextType);
+    };
+
+    useEffect(() => {
+        if (!selectionMode) {
+            calculateRoute('fastest');
+        }
+    }, []);
 
     const handleRegionChange = (newRegion) => {
         setRegion(newRegion);
@@ -95,6 +135,31 @@ const MapScreen = ({ route, navigation }) => {
                 latitude: newRegion.latitude,
                 longitude: newRegion.longitude,
             });
+        }
+    };
+
+    const handleStatusUpdate = async (newStatus) => {
+        if (!problemLocation?.id) return;
+        try {
+            const token = await AsyncStorage.getItem('userToken');
+            const response = await fetch(`${API_URL}/reports/${problemLocation.id}/status/`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ status: newStatus })
+            });
+
+            if (response.ok) {
+                alert(`Task marked as ${newStatus}`);
+                navigation.goBack();
+            } else {
+                const data = await response.json();
+                alert(data.error || "Failed to update status");
+            }
+        } catch (error) {
+            alert("Error connecting to server");
         }
     };
 
@@ -194,34 +259,74 @@ const MapScreen = ({ route, navigation }) => {
                             </TouchableOpacity>
                         </View>
 
-                        {/* Info Panel */}
+                        {/* Info Panel / Task Details */}
                         <View style={[styles.infoPanel, SHADOWS.large]}>
-                            {/* ... existing info panel content ... */}
-                            <View style={styles.infoRow}>
-                                <View style={styles.infoItem}>
-                                    <View style={[styles.colorBox, { backgroundColor: COLORS.danger }]} />
-                                    <Text style={styles.infoText}>Problem</Text>
-                                </View>
-                                <View style={styles.infoItem}>
-                                    <View style={[styles.colorBox, { backgroundColor: COLORS.primary }]} />
-                                    <Text style={styles.infoText}>You</Text>
-                                </View>
-                            </View>
+                            {problemLocation?.id ? (
+                                <>
+                                    <View style={styles.taskInfoHeader}>
+                                        <Text style={styles.taskTitle}>{problemLocation.title}</Text>
+                                        <View style={[styles.miniBadge, { backgroundColor: problemLocation.status === 'PENDING' ? COLORS.danger : COLORS.secondary }]}>
+                                            <Text style={styles.miniBadgeText}>{problemLocation.status}</Text>
+                                        </View>
+                                    </View>
 
-                            <TouchableOpacity
-                                style={styles.routeInfo}
-                                onPress={toggleRouteType}
-                                disabled={loading}
-                            >
-                                <Ionicons
-                                    name={routeType === 'fastest' ? "speedometer" : "time"}
-                                    size={20}
-                                    color={routeType === 'fastest' ? COLORS.primary : COLORS.secondary}
-                                />
-                                <Text style={styles.routeInfoText}>
-                                    {routeType === 'fastest' ? 'Fastest Route' : 'Normal Route'}
-                                </Text>
-                            </TouchableOpacity>
+                                    <View style={styles.taskActions}>
+                                        <TouchableOpacity
+                                            style={styles.routeToggleMini}
+                                            onPress={toggleRouteType}
+                                        >
+                                            <Ionicons name={routeType === 'fastest' ? "speedometer" : "time"} size={16} color={COLORS.primary} />
+                                            <Text style={styles.miniRouteText}>{routeType === 'fastest' ? 'Fast' : 'Eco'}</Text>
+                                        </TouchableOpacity>
+
+                                        {problemLocation.status === 'ASSIGNED' && (
+                                            <TouchableOpacity
+                                                style={[styles.miniActionButton, { backgroundColor: COLORS.secondary }]}
+                                                onPress={() => handleStatusUpdate('IN_PROGRESS')}
+                                            >
+                                                <Text style={styles.miniActionText}>Start Work</Text>
+                                            </TouchableOpacity>
+                                        )}
+
+                                        {problemLocation.status === 'IN_PROGRESS' && (
+                                            <TouchableOpacity
+                                                style={[styles.miniActionButton, { backgroundColor: COLORS.primary }]}
+                                                onPress={() => handleStatusUpdate('RESOLVED')}
+                                            >
+                                                <Text style={styles.miniActionText}>Complete</Text>
+                                            </TouchableOpacity>
+                                        )}
+                                    </View>
+                                </>
+                            ) : (
+                                <>
+                                    <View style={styles.infoRow}>
+                                        <View style={styles.infoItem}>
+                                            <View style={[styles.colorBox, { backgroundColor: COLORS.danger }]} />
+                                            <Text style={styles.infoText}>Problem</Text>
+                                        </View>
+                                        <View style={styles.infoItem}>
+                                            <View style={[styles.colorBox, { backgroundColor: COLORS.primary }]} />
+                                            <Text style={styles.infoText}>You</Text>
+                                        </View>
+                                    </View>
+
+                                    <TouchableOpacity
+                                        style={styles.routeInfo}
+                                        onPress={toggleRouteType}
+                                        disabled={loading}
+                                    >
+                                        <Ionicons
+                                            name={routeType === 'fastest' ? "speedometer" : "time"}
+                                            size={20}
+                                            color={routeType === 'fastest' ? COLORS.primary : COLORS.secondary}
+                                        />
+                                        <Text style={styles.routeInfoText}>
+                                            {routeType === 'fastest' ? 'Fastest Route' : 'Normal Route'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                </>
+                            )}
                         </View>
                     </>
                 )}
@@ -373,6 +478,62 @@ const styles = StyleSheet.create({
         color: COLORS.text,
         marginLeft: 8,
         fontWeight: '600',
+    },
+    taskInfoHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    taskTitle: {
+        fontSize: 16,
+        fontWeight: 'bold',
+        color: COLORS.text,
+        flex: 1,
+    },
+    miniBadge: {
+        paddingVertical: 2,
+        paddingHorizontal: 6,
+        borderRadius: 4,
+        marginLeft: 8,
+    },
+    miniBadgeText: {
+        color: COLORS.white,
+        fontSize: 10,
+        fontWeight: 'bold',
+    },
+    taskActions: {
+        flexDirection: 'row',
+        gap: 10,
+    },
+    routeToggleMini: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: COLORS.surface,
+        borderWidth: 1,
+        borderColor: '#eee',
+        borderRadius: 8,
+        paddingVertical: 8,
+        gap: 5,
+    },
+    miniRouteText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: COLORS.text,
+    },
+    miniActionButton: {
+        flex: 2,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderRadius: 8,
+        paddingVertical: 8,
+    },
+    miniActionText: {
+        color: COLORS.white,
+        fontWeight: 'bold',
+        fontSize: 12,
     },
 });
 

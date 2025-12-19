@@ -1,13 +1,31 @@
-import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
+import { ActivityIndicator, View } from 'react-native';
+import { COLORS } from '../constants/theme';
+import { useAuth } from '../context/AuthContext';
+import AdminNavigator from './AdminNavigator';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
-import { useAuth } from '../context/AuthContext';
-import { View, ActivityIndicator } from 'react-native';
-import { COLORS } from '../constants/theme';
+import OfficialNavigator from './OfficialNavigator';
+import SuperAdminNavigator from './SuperAdminNavigator';
 
 const AppNavigator = () => {
     const { user, isLoading } = useAuth();
+
+    const renderNavigator = () => {
+        if (!user) return <AuthNavigator />;
+
+        switch (user.role) {
+            case 'SUPER_ADMIN':
+                return <SuperAdminNavigator />;
+            case 'DEPT_ADMIN':
+                return <AdminNavigator />;
+            case 'FIELD_OFFICIAL':
+                return <OfficialNavigator />;
+            case 'CITIZEN':
+            default:
+                return <MainNavigator />;
+        }
+    };
 
     if (isLoading) {
         return (
@@ -19,7 +37,7 @@ const AppNavigator = () => {
 
     return (
         <NavigationContainer>
-            {user ? <MainNavigator /> : <AuthNavigator />}
+            {renderNavigator()}
         </NavigationContainer>
     );
 };
