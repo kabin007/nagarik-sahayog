@@ -1,14 +1,13 @@
-import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
-import HomeScreen from '../screens/HomeScreen';
-import DashboardScreen from '../screens/DashboardScreen';
-import ReportScreen from '../screens/ReportScreen';
-import AlertsScreen from '../screens/AlertsScreen';
-import ProfileScreen from '../screens/ProfileScreen';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { COLORS } from '../constants/theme';
 import { useLanguage } from '../context/LanguageContext';
+import AlertsScreen from '../screens/AlertsScreen';
+import DashboardScreen from '../screens/DashboardScreen';
+import HomeScreen from '../screens/HomeScreen';
+import ProfileScreen from '../screens/ProfileScreen';
+import ReportScreen from '../screens/ReportScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -49,22 +48,27 @@ const TabNavigator = () => {
             <Tab.Screen
                 name="Report"
                 component={ReportScreen}
-                options={{
+                options={({ navigation }) => ({
                     title: '',
                     tabBarIcon: ({ focused }) => (
                         <Ionicons name="add" size={30} color={COLORS.white} />
                     ),
                     tabBarButton: (props) => (
-                        <TouchableOpacity
-                            {...props}
-                            style={styles.customButtonContainer}
+                        <Pressable
+                            style={({ pressed }) => [
+                                styles.customButtonContainer,
+                                pressed && { opacity: 0.8 }
+                            ]}
+                            onPress={() => {
+                                navigation.navigate('CreateReport');
+                            }}
                         >
                             <View style={styles.customButton}>
                                 <Ionicons name="add" size={30} color={COLORS.white} />
                             </View>
-                        </TouchableOpacity>
+                        </Pressable>
                     ),
-                }}
+                })}
             />
             <Tab.Screen name="Alerts" component={AlertsScreen} options={{ title: t('alerts') }} />
             <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: t('profile') }} />

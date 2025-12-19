@@ -1,12 +1,11 @@
-import React from 'react';
-import { View, Text, StyleSheet, FlatList, Image, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Alert, FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import ScreenWrapper from '../components/ScreenWrapper';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useLanguage } from '../context/LanguageContext';
 import { REPORTS } from '../data/dummy';
 
-const DashboardScreen = () => {
+const DashboardScreen = ({ navigation }) => {
     const { t } = useLanguage();
 
     const getStatusColor = (status) => {
@@ -53,6 +52,26 @@ const DashboardScreen = () => {
                 <TouchableOpacity style={styles.actionButton}>
                     <Ionicons name="share-social-outline" size={22} color={COLORS.textLight} />
                     <Text style={styles.actionText}>Share</Text>
+                </TouchableOpacity>
+            </View>
+            <View style={styles.routeContainer}>
+                <TouchableOpacity
+                    style={styles.routeButton}
+                    onPress={() => navigation.navigate('MapScreen', {
+                        problemLocation: {
+                            latitude: 27.7172,
+                            longitude: 85.3240,
+                            title: item.title
+                        },
+                        adminLocation: {
+                            latitude: 27.7221,
+                            longitude: 85.3123,
+                            title: 'Your Location'
+                        }
+                    })}
+                >
+                    <Ionicons name="navigate" size={20} color={COLORS.white} />
+                    <Text style={styles.routeButtonText}>View Route</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -172,6 +191,25 @@ const styles = StyleSheet.create({
         color: COLORS.textLight,
         fontSize: 14,
         fontWeight: '500',
+    },
+    routeContainer: {
+        paddingHorizontal: 15,
+        paddingBottom: 15,
+    },
+    routeButton: {
+        flexDirection: 'row',
+        backgroundColor: COLORS.primary,
+        paddingVertical: 10,
+        paddingHorizontal: 15,
+        borderRadius: 8,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...SHADOWS.small,
+    },
+    routeButtonText: {
+        color: COLORS.white,
+        fontWeight: 'bold',
+        marginLeft: 8,
     },
 });
 
